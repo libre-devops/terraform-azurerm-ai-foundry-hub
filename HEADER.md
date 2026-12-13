@@ -61,7 +61,7 @@ provision them with the Libre DevOps `keyvault` and `storage-account` modules.
 ```hcl
 module "ai_foundry_hub" {
   source  = "libre-devops/ai-foundry-hub/azurerm"
-  version = "~> 4.0"
+  version = "~> 5.0"
 
   resource_group_id = module.rg.ids["rg-ldo-uks-prd-001"]
   location          = "uksouth"
@@ -79,6 +79,17 @@ module "ai_foundry_hub" {
   }
 }
 ```
+
+## Upgrading from 4.x
+
+Version 5 of this module requires azurerm `>= 5.0.0, < 6.0.0`. azurerm 5 changed nothing this module
+sets on `azurerm_ai_foundry` or `azurerm_ai_foundry_project`, so the inputs are the same and a 4.x
+call works unchanged.
+
+azurerm 5 also registers no resource providers by default. The subscription needs
+`Microsoft.MachineLearningServices` registered (hubs and projects are Machine Learning workspaces),
+plus `Microsoft.KeyVault` and `Microsoft.Storage` for the hub's vault and account; list them in the
+provider's `resource_providers_to_register`, as the examples do.
 
 ## Examples
 

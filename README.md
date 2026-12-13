@@ -61,7 +61,7 @@ provision them with the Libre DevOps `keyvault` and `storage-account` modules.
 ```hcl
 module "ai_foundry_hub" {
   source  = "libre-devops/ai-foundry-hub/azurerm"
-  version = "~> 4.0"
+  version = "~> 5.0"
 
   resource_group_id = module.rg.ids["rg-ldo-uks-prd-001"]
   location          = "uksouth"
@@ -79,6 +79,17 @@ module "ai_foundry_hub" {
   }
 }
 ```
+
+## Upgrading from 4.x
+
+Version 5 of this module requires azurerm `>= 5.0.0, < 6.0.0`. azurerm 5 changed nothing this module
+sets on `azurerm_ai_foundry` or `azurerm_ai_foundry_project`, so the inputs are the same and a 4.x
+call works unchanged.
+
+azurerm 5 also registers no resource providers by default. The subscription needs
+`Microsoft.MachineLearningServices` registered (hubs and projects are Machine Learning workspaces),
+plus `Microsoft.KeyVault` and `Microsoft.Storage` for the hub's vault and account; list them in the
+provider's `resource_providers_to_register`, as the examples do.
 
 ## Examples
 
@@ -128,15 +139,15 @@ The Requirements, Providers, Inputs, Outputs, and Resources below are generated 
 ## Requirements
 
 | Name | Version |
-|------|---------|
-| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.9.0, < 2.0.0 |
-| <a name="requirement_azurerm"></a> [azurerm](#requirement\_azurerm) | >= 4.0.0, < 5.0.0 |
+| ---- | ------- |
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.17.0, < 2.0.0 |
+| <a name="requirement_azurerm"></a> [azurerm](#requirement\_azurerm) | >= 5.0.0, < 6.0.0 |
 
 ## Providers
 
 | Name | Version |
-|------|---------|
-| <a name="provider_azurerm"></a> [azurerm](#provider\_azurerm) | >= 4.0.0, < 5.0.0 |
+| ---- | ------- |
+| <a name="provider_azurerm"></a> [azurerm](#provider\_azurerm) | >= 5.0.0, < 6.0.0 |
 
 ## Modules
 
@@ -145,14 +156,14 @@ No modules.
 ## Resources
 
 | Name | Type |
-|------|------|
+| ---- | ---- |
 | [azurerm_ai_foundry.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/ai_foundry) | resource |
 | [azurerm_ai_foundry_project.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/ai_foundry_project) | resource |
 
 ## Inputs
 
 | Name | Description | Type | Default | Required |
-|------|-------------|------|---------|:--------:|
+| ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_ai_foundry_hubs"></a> [ai\_foundry\_hubs](#input\_ai\_foundry\_hubs) | LEGACY: Azure AI Foundry hubs (Machine Learning workspace hubs) to create, keyed by hub name.<br/>Prefer the modern project-based Foundry (the cognitive-account + ai-foundry-project modules) unless<br/>you specifically need the ML hub. Each hub requires a Key Vault and a Storage account, and carries<br/>a nested map of projects.<br/><br/>Secure defaults, all overridable:<br/>  - public\_network\_access = Disabled   (pair with a private endpoint)<br/>  - identity.type = SystemAssigned<br/><br/>Per-hub fields:<br/>  key\_vault\_id                   Required. Key Vault backing the hub.<br/>  storage\_account\_id             Required. Storage account backing the hub.<br/>  application\_insights\_id        Optional. App Insights for the hub.<br/>  container\_registry\_id          Optional. ACR for the hub.<br/>  identity                       Managed identity (SystemAssigned by default).<br/>  description / friendly\_name    Optional metadata.<br/>  public\_network\_access          Enabled or Disabled (default Disabled).<br/>  high\_business\_impact\_enabled   HBI mode on the hub.<br/>  primary\_user\_assigned\_identity The default UAI for CMK / connections.<br/>  encryption                     Customer-managed key (key\_id + key\_vault\_id, optional UAI).<br/>  managed\_network                Managed VNet isolation (isolation\_mode).<br/>  projects                       Projects under the hub, keyed by project name. | <pre>map(object({<br/>    key_vault_id                   = string<br/>    storage_account_id             = string<br/>    application_insights_id        = optional(string)<br/>    container_registry_id          = optional(string)<br/>    description                    = optional(string)<br/>    friendly_name                  = optional(string)<br/>    public_network_access          = optional(string, "Disabled")<br/>    high_business_impact_enabled   = optional(bool)<br/>    primary_user_assigned_identity = optional(string)<br/><br/>    identity = optional(object({<br/>      type         = optional(string, "SystemAssigned")<br/>      identity_ids = optional(list(string))<br/>    }), {})<br/><br/>    encryption = optional(object({<br/>      key_id                    = string<br/>      key_vault_id              = string<br/>      user_assigned_identity_id = optional(string)<br/>    }))<br/><br/>    managed_network = optional(object({<br/>      isolation_mode = string<br/>    }))<br/><br/>    projects = optional(map(object({<br/>      description                    = optional(string)<br/>      friendly_name                  = optional(string)<br/>      high_business_impact_enabled   = optional(bool)<br/>      primary_user_assigned_identity = optional(string)<br/>      tags                           = optional(map(string))<br/>      identity = optional(object({<br/>        type         = optional(string, "SystemAssigned")<br/>        identity_ids = optional(list(string))<br/>      }), {})<br/>    })), {})<br/>  }))</pre> | `{}` | no |
 | <a name="input_location"></a> [location](#input\_location) | Azure region for the hubs and their projects. | `string` | n/a | yes |
 | <a name="input_resource_group_id"></a> [resource\_group\_id](#input\_resource\_group\_id) | Resource id of the resource group to create the hubs in. The name and subscription are parsed from it (pass the rg module's ids output). | `string` | n/a | yes |
@@ -161,7 +172,7 @@ No modules.
 ## Outputs
 
 | Name | Description |
-|------|-------------|
+| ---- | ----------- |
 | <a name="output_discovery_urls"></a> [discovery\_urls](#output\_discovery\_urls) | Map of hub name to its discovery URL. |
 | <a name="output_identities"></a> [identities](#output\_identities) | Map of hub name to its managed identity { principal\_id, tenant\_id }. |
 | <a name="output_ids"></a> [ids](#output\_ids) | Map of hub name to its resource id. |

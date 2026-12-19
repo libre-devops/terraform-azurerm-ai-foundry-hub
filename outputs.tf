@@ -4,7 +4,7 @@ output "discovery_urls" {
 }
 
 output "identities" {
-  description = "Map of hub name to its managed identity { principal_id, tenant_id }."
+  description = "Map of hub name to its managed identity { principal_id, tenant_id }: the system-assigned identity every hub has by default (principal_id is empty for UserAssigned only)."
   value = {
     for k, v in azurerm_ai_foundry.this : k => try({
       principal_id = v.identity[0].principal_id
@@ -36,6 +36,11 @@ output "project_ids" {
 output "project_ids_zipmap" {
   description = "Map of \"<hub>/<project>\" to a { name, id } object."
   value       = { for k, v in azurerm_ai_foundry_project.this : k => { name = v.name, id = v.id } }
+}
+
+output "project_identity_principal_ids" {
+  description = "Map of \"<hub>/<project>\" to the principal id of the project's system-assigned identity (null where it has none: identity None or UserAssigned only)."
+  value       = { for k, v in azurerm_ai_foundry_project.this : k => try(v.identity[0].principal_id, null) }
 }
 
 output "project_internal_ids" {

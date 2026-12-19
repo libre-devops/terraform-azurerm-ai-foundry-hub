@@ -24,6 +24,8 @@ the modern project-based Foundry instead: see the note below.
 
 ---
 
+## Overview
+
 > ### ⚠️ This is the legacy hub-based Foundry
 >
 > Azure has two "AI Foundry" architectures. This module builds the **legacy** one:
@@ -39,8 +41,6 @@ the modern project-based Foundry instead: see the note below.
 > Reach for this hub module only when you specifically need the ML hub: prompt flow, managed compute,
 > or fine-tuning flows that the hub uniquely supports.
 
-## Overview
-
 Azure AI Foundry **hubs** keyed by name, each with a nested map of **projects**. A hub is an Azure
 Machine Learning workspace of kind Hub; it requires a Key Vault and a Storage account (and optionally
 Application Insights and a container registry), and it provides the shared security, connections, and
@@ -50,7 +50,9 @@ Secure defaults, all caller-overridable:
 
 - **No public endpoint**: `public_network_access = "Disabled"`. Pair with a private endpoint, or set
   `managed_network` isolation.
-- **System-assigned identity** on the hub and each project.
+- **System-assigned identity** on the hub and each project. Set `identity` for user-assigned
+  identities (`UserAssigned` or `"SystemAssigned, UserAssigned"` with `identity_ids`). A project
+  takes `identity = { type = "None" }` for none; a hub must have an identity, so it does not.
 - **Customer-managed key** encryption and **managed network** isolation are exposed as optional blocks.
 
 The resource group is passed by id and parsed. The Key Vault and Storage account are passed by id, so
@@ -79,6 +81,20 @@ module "ai_foundry_hub" {
   }
 }
 ```
+
+## Upgrading from 5.0.x to 5.1.0
+
+`identity` on hubs and projects now takes the shape every Libre DevOps module uses. A hub or project
+without `identity` still gets a system-assigned identity, so its plan does not change. What changes:
+
+- A project takes `identity = { type = "None" }` for no identity. Before 5.1.0 there was no way to
+  opt out. A hub must have an identity (the provider requires one), so `None` fails the plan there.
+- `identity.type` is required. `identity = {}`, which gave a system-assigned identity before,
+  fails the plan: remove the line (unset means SystemAssigned) or write
+  `identity = { type = "SystemAssigned" }`.
+- `identity_ids` is required for a `UserAssigned` type and not allowed for the others. The plan
+  checks it, and the identity type, on hubs and projects.
+- The new `project_identity_principal_ids` output gives each project's system-assigned principal id.
 
 ## Upgrading from 4.x
 

@@ -7,14 +7,17 @@ variable "ai_foundry_hubs" {
 
     Secure defaults, all overridable:
       - public_network_access = Disabled   (pair with a private endpoint)
-      - identity.type = SystemAssigned
+      - identity.type = SystemAssigned on the hub and each project
 
     Per-hub fields:
       key_vault_id                   Required. Key Vault backing the hub.
       storage_account_id             Required. Storage account backing the hub.
       application_insights_id        Optional. App Insights for the hub.
       container_registry_id          Optional. ACR for the hub.
-      identity                       Managed identity (SystemAssigned by default).
+      identity                       Managed identity: unset means SystemAssigned; UserAssigned or
+                                     "SystemAssigned, UserAssigned" take identity_ids. A hub must
+                                     have an identity, so None is refused; a project's identity
+                                     takes { type = "None" } for none.
       description / friendly_name    Optional metadata.
       public_network_access          Enabled or Disabled (default Disabled).
       high_business_impact_enabled   HBI mode on the hub.
@@ -34,10 +37,12 @@ variable "ai_foundry_hubs" {
     high_business_impact_enabled   = optional(bool)
     primary_user_assigned_identity = optional(string)
 
+    # Identity. Unset means SystemAssigned. The provider requires an identity on a hub, so type
+    # "None" is refused here.
     identity = optional(object({
-      type         = optional(string, "SystemAssigned")
+      type         = string
       identity_ids = optional(list(string))
-    }), {})
+    }))
 
     encryption = optional(object({
       key_id                    = string
@@ -55,10 +60,11 @@ variable "ai_foundry_hubs" {
       high_business_impact_enabled   = optional(bool)
       primary_user_assigned_identity = optional(string)
       tags                           = optional(map(string))
+      # Identity. Unset means SystemAssigned; type "None" means no identity.
       identity = optional(object({
-        type         = optional(string, "SystemAssigned")
+        type         = string
         identity_ids = optional(list(string))
-      }), {})
+      }))
     })), {})
   }))
   default = {}
@@ -70,12 +76,43 @@ variable "ai_foundry_hubs" {
     error_message = "public_network_access must be Enabled or Disabled."
   }
 
+  # The provider requires an identity block on a hub, so None is not offered.
   validation {
     condition = alltrue([
       for h in values(var.ai_foundry_hubs) :
-      h.identity == null ? true : contains(["SystemAssigned", "UserAssigned", "SystemAssigned, UserAssigned"], h.identity.type)
+      h.identity == null || contains(["SystemAssigned", "UserAssigned", "SystemAssigned, UserAssigned"], try(h.identity.type, ""))
     ])
-    error_message = "identity.type must be SystemAssigned, UserAssigned, or \"SystemAssigned, UserAssigned\"."
+    error_message = "A hub's identity.type must be SystemAssigned, UserAssigned or \"SystemAssigned, UserAssigned\" (leave identity unset for SystemAssigned). A hub must have an identity, so None is not accepted."
+  }
+
+  validation {
+    condition = alltrue([
+      for h in values(var.ai_foundry_hubs) : h.identity == null ? true : (
+        strcontains(try(h.identity.type, ""), "UserAssigned") ? length(coalesce(try(h.identity.identity_ids, null), [])) > 0 : length(coalesce(try(h.identity.identity_ids, null), [])) == 0
+      )
+    ])
+    error_message = "identity_ids is required for a UserAssigned identity type and not allowed for SystemAssigned."
+  }
+
+  validation {
+    condition = alltrue(flatten([
+      for h in values(var.ai_foundry_hubs) : [
+        for p in values(h.projects) :
+        p.identity == null || contains(["None", "SystemAssigned", "UserAssigned", "SystemAssigned, UserAssigned"], try(p.identity.type, ""))
+      ]
+    ]))
+    error_message = "A project's identity.type must be None, SystemAssigned, UserAssigned or \"SystemAssigned, UserAssigned\" (leave identity unset for SystemAssigned)."
+  }
+
+  validation {
+    condition = alltrue(flatten([
+      for h in values(var.ai_foundry_hubs) : [
+        for p in values(h.projects) : p.identity == null ? true : (
+          strcontains(try(p.identity.type, ""), "UserAssigned") ? length(coalesce(try(p.identity.identity_ids, null), [])) > 0 : length(coalesce(try(p.identity.identity_ids, null), [])) == 0
+        )
+      ]
+    ]))
+    error_message = "A project's identity_ids is required for a UserAssigned identity type and not allowed for None or SystemAssigned."
   }
 
   validation {

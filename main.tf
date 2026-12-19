@@ -10,6 +10,14 @@ locals {
   rg                  = provider::azurerm::parse_resource_id(var.resource_group_id)
   resource_group_name = local.rg.resource_group_name
 
+  # System-assigned unless the caller says otherwise. The provider requires an identity on a hub, so
+  # there is no None case; a project takes identity = { type = "None" } to opt out.
+  hub_identities = {
+    for k, h in var.ai_foundry_hubs : k => (
+      h.identity == null ? { type = "SystemAssigned", identity_ids = tolist(null) } : h.identity
+    )
+  }
+
   # Flatten hub projects to "<hub>/<project>" keys.
   projects = merge([
     for hub_name, h in var.ai_foundry_hubs : {
@@ -20,8 +28,11 @@ locals {
         friendly_name                  = p.friendly_name
         high_business_impact_enabled   = p.high_business_impact_enabled
         primary_user_assigned_identity = p.primary_user_assigned_identity
-        identity                       = p.identity
-        tags                           = p.tags
+        identity = (
+          p.identity == null ? { type = "SystemAssigned", identity_ids = tolist(null) } :
+          p.identity.type == "None" ? null : p.identity
+        )
+        tags = p.tags
       }
     }
   ]...)
@@ -47,8 +58,8 @@ resource "azurerm_ai_foundry" "this" {
   public_network_access          = each.value.public_network_access
 
   identity {
-    type         = each.value.identity.type
-    identity_ids = each.value.identity.identity_ids
+    type         = local.hub_identities[each.key].type
+    identity_ids = local.hub_identities[each.key].identity_ids
   }
 
   dynamic "encryption" {
@@ -84,7 +95,7 @@ resource "azurerm_ai_foundry_project" "this" {
   primary_user_assigned_identity = each.value.primary_user_assigned_identity
 
   dynamic "identity" {
-    for_each = each.value.identity != null ? [each.value.identity] : []
+    for_each = each.value.identity == null ? [] : [each.value.identity]
 
     content {
       type         = identity.value.type
